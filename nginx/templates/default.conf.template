@@ -1,0 +1,59 @@
+# =====================================================================
+# NGINX LOAD BALANCER - English Online Learning Platform
+# ---------------------------------------------------------------------
+# API Gateway  ->  Nginx (this file)  ->  2 instances of each service
+#
+#   /course/...  ->  course_servers  (Course Service on EC2-2 and EC2-3)
+#   /lesson/...  ->  lesson_servers  (Lesson Service on EC2-2 and EC2-3)
+#
+# ${COURSE_UPSTREAM_1} etc. are filled in automatically from the
+# environment variables in docker-compose (nginx "templates" feature),
+# so you never need to edit this file when your EC2 IPs change.
+# =====================================================================
+
+upstream course_servers {
+    # Default algorithm = Round Robin (request 1 -> server 1, request 2 -> server 2 ...)
+    server ${COURSE_UPSTREAM_1} max_fails=3 fail_timeout=10s;
+    server ${COURSE_UPSTREAM_2} max_fails=3 fail_timeout=10s;
+}
+
+upstream lesson_servers {
+    server ${LESSON_UPSTREAM_1} max_fails=3 fail_timeout=10s;
+    server ${LESSON_UPSTREAM_2} max_fails=3 fail_timeout=10s;
+}
+
+server {
+    listen 80;
+
+    # Common proxy settings
+    proxy_http_version 1.1;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_connect_timeout 3s;
+    proxy_read_timeout    15s;
+
+    # If one server is down, try the other one (high availability)
+    proxy_next_upstream error timeout http_502 http_503 http_504;
+
+    location /course/ {
+        proxy_pass http://course_servers;
+        add_header X-Upstream-Server $upstream_addr always;
+    }
+
+    location /lesson/ {
+        proxy_pass http://lesson_servers;
+        add_header X-Upstream-Server $upstream_addr always;
+    }
+
+    location = /nginx-health {
+        access_log off;
+        default_type application/json;
+        return 200 '{"service":"nginx-load-balancer","status":"UP"}';
+    }
+
+    location / {
+        default_type application/json;
+        return 404 '{"message":"Not found on load balancer"}';
+    }
+}

@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# Secrets - NEVER push these to GitHub
+.env
+*.env
+!.env.example
+
+# Logs / OS files
+npm-debug.log*
+.DS_Store
+Thumbs.db

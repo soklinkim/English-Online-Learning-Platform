@@ -1,0 +1,121 @@
+# =====================================================================
+# LOCAL (LAPTOP) - run the WHOLE system on one machine
+#   docker compose up -d --build
+#
+# 8 containers:
+#   api-gateway, registration-service, login-service,
+#   course-service-1, course-service-2, lesson-service-1, lesson-service-2,
+#   load-balancer (nginx)
+#
+# Only the API Gateway (3000) and Nginx (8080) are published to your
+# laptop. Every other service is private inside the Docker network.
+# =====================================================================
+
+services:
+
+  api-gateway:
+    build: ./api-gateway
+    image: elp/api-gateway:1.0
+    container_name: api-gateway
+    env_file: ./api-gateway/.env
+    environment:
+      REGISTRATION_SERVICE: http://registration-service:3001
+      LOGIN_SERVICE: http://login-service:3002
+      COURSE_SERVICE: http://load-balancer:80
+      LESSON_SERVICE: http://load-balancer:80
+    ports:
+      - "3000:3000"
+    depends_on:
+      - registration-service
+      - login-service
+      - load-balancer
+    restart: unless-stopped
+
+  registration-service:
+    build: ./registration-service
+    image: elp/registration-service:1.0
+    container_name: registration-service
+    env_file: ./registration-service/.env
+    expose:
+      - "3001"
+    restart: unless-stopped
+
+  login-service:
+    build: ./login-service
+    image: elp/login-service:1.0
+    container_name: login-service
+    env_file: ./login-service/.env
+    expose:
+      - "3002"
+    restart: unless-stopped
+
+  # ---------------- Course Service x 2 ----------------
+  course-service-1:
+    build: ./course-service
+    image: elp/course-service:1.0
+    container_name: course-service-1
+    env_file: ./course-service/.env
+    environment:
+      INSTANCE_NAME: course-service-1
+      LESSON_SERVICE_URL: http://lesson-service-1:3004
+    expose:
+      - "3003"
+    restart: unless-stopped
+
+  course-service-2:
+    image: elp/course-service:1.0
+    container_name: course-service-2
+    env_file: ./course-service/.env
+    environment:
+      INSTANCE_NAME: course-service-2
+      LESSON_SERVICE_URL: http://lesson-service-2:3004
+    expose:
+      - "3003"
+    depends_on:
+      - course-service-1
+    restart: unless-stopped
+
+  # ---------------- Lesson Service x 2 ----------------
+  lesson-service-1:
+    build: ./lesson-service
+    image: elp/lesson-service:1.0
+    container_name: lesson-service-1
+    env_file: ./lesson-service/.env
+    environment:
+      INSTANCE_NAME: lesson-service-1
+      COURSE_SERVICE_URL: http://course-service-1:3003
+    expose:
+      - "3004"
+    restart: unless-stopped
+
+  lesson-service-2:
+    image: elp/lesson-service:1.0
+    container_name: lesson-service-2
+    env_file: ./lesson-service/.env
+    environment:
+      INSTANCE_NAME: lesson-service-2
+      COURSE_SERVICE_URL: http://course-service-2:3003
+    expose:
+      - "3004"
+    depends_on:
+      - lesson-service-1
+    restart: unless-stopped
+
+  # ---------------- Nginx Load Balancer ----------------
+  load-balancer:
+    build: ./nginx
+    image: elp/load-balancer:1.0
+    container_name: load-balancer
+    environment:
+      COURSE_UPSTREAM_1: course-service-1:3003
+      COURSE_UPSTREAM_2: course-service-2:3003
+      LESSON_UPSTREAM_1: lesson-service-1:3004
+      LESSON_UPSTREAM_2: lesson-service-2:3004
+    ports:
+      - "8080:80"
+    depends_on:
+      - course-service-1
+      - course-service-2
+      - lesson-service-1
+      - lesson-service-2
+    restart: unless-stopped
