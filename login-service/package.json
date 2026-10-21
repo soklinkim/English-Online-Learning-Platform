@@ -22,5 +22,6 @@
   "engines": {
     "node": ">=20"
   },
-  "type": "commonjs"
+  "type": "commonjs",
+  "keywords": []
 }

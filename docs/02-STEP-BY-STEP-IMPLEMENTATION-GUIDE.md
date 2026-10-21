@@ -502,6 +502,110 @@ Open `http://<EC2-1 PUBLIC IP>:3000` → you should see `"English Online Learnin
 2. Send the requests in folders **1 → 10** in order (same as Task 3.3).
 3. After each **write** request (register, add course, enroll, add lesson, complete lesson, delete), also take the **MongoDB Atlas** screenshot of that collection.
 
+### Postman Demo Table (all 44 requests, in demo order)
+
+Use this as your demo script. **Token**: 🔓 none · 🔑A = `{{adminToken}}` · 🔑S = `{{studentToken}}`. All URLs start with `{{baseUrl}}` (`http://<EC2-1 PUBLIC IP>:3000`). Run top → bottom; saved variables (`adminToken`, `studentToken`, `courseId`, `lessonId`) are filled automatically.
+
+**Folder 1 – Registration Service (port 3001)**
+
+| # | Request | Method + Path | Token | Key body fields | Expected | What to say / show |
+|---|---|---|---|---|---|---|
+| 1 | Register Admin | `POST /register/userregister` | 🔓 | name, email `admin@elp.com`, password, `role: admin`, `adminKey` | **201** | Admin needs the secret admin key |
+| 2 | Register Student | `POST /register/userregister` | 🔓 | email `dara@gmail.com`, `englishLevel: Beginner` | **201** | Password is stored hashed (show Atlas `users`) |
+| 3 | Register Student 2 | `POST /register/userregister` | 🔓 | email `lina@gmail.com`, `Intermediate` | **201** | Second student, used later for delete |
+
+**Folder 2 – Login Service (port 3002)**
+
+| # | Request | Method + Path | Token | Key body fields | Expected | What to say / show |
+|---|---|---|---|---|---|---|
+| 4 | Login Admin | `POST /auth/login` | 🔓 | email, password, `role: admin` | **200** + JWT | Test script saves `adminToken` |
+| 5 | Login Student | `POST /auth/login` | 🔓 | email, password, `role: student` | **200** + JWT | Saves `studentToken` |
+| 6 | My Profile | `GET /auth/myprofile` | 🔑S | – | **200** | Profile has no password field |
+
+**Folder 3 – Course Service, Admin (port 3003)**
+
+| # | Request | Method + Path | Token | Key body fields | Expected | What to say / show |
+|---|---|---|---|---|---|---|
+| 7 | Add Course | `POST /course/addcourse` | 🔑A | title, description, level, category, instructor, durationWeeks | **201** | Saves `courseId`; show Atlas `courses` |
+| 8 | Add Course 2 | `POST /course/addcourse` | 🔑A | IELTS / Advanced | **201** | Gives data for filter + search |
+| 9 | Update Course | `PUT /course/updatecourse/{{courseId}}` | 🔑A | durationWeeks, instructor | **200** | Only sent fields change |
+
+**Folder 4 – Course Service, Student**
+
+| # | Request | Method + Path | Token | Key body fields | Expected | What to say / show |
+|---|---|---|---|---|---|---|
+| 10 | View All Courses | `GET /course/viewallcourse` | 🔑S | – | **200** | Note `servedBy` (EC2-2 or EC2-3) |
+| 11 | View Courses by Level | `GET /course/viewallcourse?level=Beginner` | 🔑S | – | **200** | Query filter |
+| 12 | Search Course | `GET /course/searchcourse?keyword=grammar` | 🔑S | – | **200** | Keyword search |
+| 13 | View One Course | `GET /course/viewcourse/{{courseId}}` | 🔑S | – | **200** | Single course |
+| 14 | Enroll in Course | `POST /course/enroll/{{courseId}}` | 🔑S | – | **201** | Show Atlas `enrollments` |
+| 15 | My Courses | `GET /course/mycourses` | 🔑S | – | **200** | Shows the enrolled course |
+
+**Folder 5 – Lesson Service, Admin (port 3004)**
+
+| # | Request | Method + Path | Token | Key body fields | Expected | What to say / show |
+|---|---|---|---|---|---|---|
+| 16 | Add Lesson 1 | `POST /lesson/addlesson` | 🔑A | courseId, title, content, lessonOrder 1, durationMinutes, videoUrl | **201** | Saves `lessonId`; show Atlas `lessons` |
+| 17 | Add Lesson 2 | `POST /lesson/addlesson` | 🔑A | lessonOrder 2 | **201** | Needed for 50 % progress |
+| 18 | Update Lesson | `PUT /lesson/updatelesson/{{lessonId}}` | 🔑A | durationMinutes 50 | **200** | – |
+
+**Folder 6 – Lesson Service, Student**
+
+| # | Request | Method + Path | Token | Key body fields | Expected | What to say / show |
+|---|---|---|---|---|---|---|
+| 19 | View Lessons of Course | `GET /lesson/viewlessons/{{courseId}}` | 🔑S | – | **200** | Allowed because the student is enrolled |
+| 20 | View One Lesson | `GET /lesson/viewlesson/{{lessonId}}` | 🔑S | – | **200** | – |
+| 21 | Complete Lesson | `POST /lesson/completelesson/{{lessonId}}` | 🔑S | `quizScore: 85` | **201** | Show Atlas `progresses` |
+| 22 | My Progress | `GET /lesson/myprogress/{{courseId}}` | 🔑S | – | **200** | **50 %** (1 of 2 lessons) |
+
+**Folder 7 – Admin Monitoring**
+
+| # | Request | Method + Path | Token | Key body fields | Expected | What to say / show |
+|---|---|---|---|---|---|---|
+| 23 | View All Students | `GET /register/viewallstudents` | 🔑A | – | **200** | Served by Registration Service |
+| 24 | View All Enrollments | `GET /course/enrollments?courseId={{courseId}}` | 🔑A | – | **200** | Served by Course Service |
+| 25 | Student Progress Report | `GET /lesson/progressreport/{{courseId}}` | 🔑A | – | **200** | Served by Lesson Service |
+
+**Folder 8 – Security Testing (the strong part of the demo)**
+
+| # | Request | Method + Path | Token | Expected | Message to point out |
+|---|---|---|---|---|---|
+| 26 | Wrong Password | `POST /auth/login` | 🔓 | **401** | Invalid email or password |
+| 27 | Wrong Email (UID) | `POST /auth/login` | 🔓 | **401** | Same message – does not reveal which part is wrong |
+| 28 | Wrong Role at Login | `POST /auth/login` (student as admin) | 🔓 | **403** | Invalid role for this account |
+| 29 | Duplicate Email Registration | `POST /register/userregister` | 🔓 | **409** | Email already exists |
+| 30 | Register Admin with Wrong Key | `POST /register/userregister` | 🔓 | **403** | Wrong admin key |
+| 31 | No Token | `GET /course/viewallcourse` | 🔓 | **401** | Access denied. No token provided. |
+| 32 | Invalid Token | `GET /course/viewallcourse` | fake | **401** | Invalid token |
+| 33 | Student → Add Course | `POST /course/addcourse` | 🔑S | **403** | Only for role: admin |
+| 34 | Student → View All Students | `GET /register/viewallstudents` | 🔑S | **403** | Role-based access control |
+| 35 | Admin → Enroll | `POST /course/enroll/{{courseId}}` | 🔑A | **403** | Only for role: student |
+| 36 | Admin → My Progress | `GET /lesson/myprogress/{{courseId}}` | 🔑A | **403** | Only for role: student |
+| 37 | Unknown Route | `GET /course/doesnotexist` | 🔑A | **404** | Route not found |
+
+**Folder 9 – Load Balancing**
+
+| # | Request | Method + Path | Token | Expected | What to say / show |
+|---|---|---|---|---|---|
+| 38 | LB Test – View All Courses | `GET /course/viewallcourse` | 🔑S | **200** | **Send 4 times**: `servedBy` alternates `EC2-2` ↔ `EC2-3` |
+| 39 | LB Test – View Lessons | `GET /lesson/viewlessons/{{courseId}}` | 🔑S | **200** | **Send 4 times**: same alternation |
+
+**Folder 10 – Update & Delete (run LAST)**
+
+| # | Request | Method + Path | Token | Key body fields | Expected | What to say / show |
+|---|---|---|---|---|---|---|
+| 40 | Change Password | `PUT /auth/changepassword` | 🔑S | currentPassword, newPassword | **200** | – |
+| 41 | Unenroll | `DELETE /course/unenroll/{{courseId}}` | 🔑S | – | **200** | Enrollment status → `cancelled` |
+| 42 | Delete Student | `DELETE /register/deletestudent?email=lina@gmail.com` | 🔑A | – | **200** | Student removed from `users` |
+| 43 | Delete Lesson | `DELETE /lesson/deletelesson/{{lessonId}}` | 🔑A | – | **200** | – |
+| 44 | Delete Course | `DELETE /course/deletecourse/{{courseId}}` | 🔑A | – | **200** | Also removes its lessons + enrollments |
+
+> **Demo tips**
+> - Short demo (about 5 minutes): #1–2, #4–5, #7, #14, #16, #21–22, #26, #31, #33, #35, #38 (four times) and #44.
+> - Before a fresh demo, drop the 3 Atlas databases (`elp_auth`, `elp_course`, `elp_lesson`), otherwise registration returns 409.
+> - Tokens last 1 hour – re-send #4 and #5 if you see "Token has expired".
+> - To show failover, stop one app server (Part 10) and re-send #38: it keeps returning 200 from the remaining server.
+
 ### Screenshot list for the document
 
 **Registration Service**
