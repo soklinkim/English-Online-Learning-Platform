@@ -1,32 +1,26 @@
 const mongoose = require("mongoose");
-
-// Collection: enrollments   (database: elp_course)
-
+// Collection: enrollments   (database: courses)
 const enrollmentSchema = new mongoose.Schema(
     {
         studentId: {
-            type: mongoose.Schema.Types.ObjectId,   // user id from elp_auth.users
+            type: mongoose.Schema.Types.ObjectId,   // user id from authentication, user
             required: true
         },
-
         studentEmail: {
             type: String,
             required: true,
             lowercase: true
         },
-
         courseId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Course",
             required: true
         },
-
         status: {
             type: String,
             enum: ["active", "completed", "cancelled"],
             default: "active"
         },
-
         completedAt: {
             type: Date
         }

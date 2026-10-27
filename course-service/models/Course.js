@@ -1,7 +1,5 @@
 const mongoose = require("mongoose");
-
-// Collection: courses   (database: elp_course)
-
+// Collection: courses   (database: courses)
 const courseSchema = new mongoose.Schema(
     {
         title: {
@@ -10,14 +8,12 @@ const courseSchema = new mongoose.Schema(
             trim: true,
             maxlength: 150
         },
-
         description: {
             type: String,
             required: [true, "Description is required"],
             trim: true,
             maxlength: 2000
         },
-
         level: {
             type: String,
             enum: {
@@ -26,7 +22,6 @@ const courseSchema = new mongoose.Schema(
             },
             required: [true, "Level is required"]
         },
-
         category: {
             type: String,
             enum: {
@@ -45,24 +40,20 @@ const courseSchema = new mongoose.Schema(
             },
             required: [true, "Category is required"]
         },
-
         instructor: {
             type: String,
             trim: true,
             default: "TBA"
         },
-
         durationWeeks: {
             type: Number,
             min: [1, "Duration must be at least 1 week"],
             default: 4
         },
-
         isPublished: {
             type: Boolean,
             default: true
         },
-
         createdBy: {
             type: mongoose.Schema.Types.ObjectId,   // admin user id
             required: true
@@ -72,7 +63,5 @@ const courseSchema = new mongoose.Schema(
         timestamps: true
     }
 );
-
 courseSchema.index({ level: 1, category: 1 });
-
 module.exports = mongoose.model("Course", courseSchema);

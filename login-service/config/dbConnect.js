@@ -1,5 +1,4 @@
 const mongoose = require("mongoose");
-
 // The connection string comes from the .env file (never hard-code it)
 const uri = process.env.MONGO_URI;
 
@@ -10,7 +9,6 @@ const clientOptions = {
         deprecationErrors: true
     }
 };
-
 async function connectDB() {
     if (!uri) {
         console.error("MONGO_URI is missing in the .env file");
@@ -33,5 +31,4 @@ async function connectDB() {
         process.exit(1);
     }
 }
-
 module.exports = connectDB;

@@ -1,6 +1,5 @@
 const mongoose = require("mongoose");
-
-// Collection: progresses   (database: elp_lesson)
+// Collection: progresses   (database: lessons)
 // One document = one lesson completed by one student
 
 const progressSchema = new mongoose.Schema(

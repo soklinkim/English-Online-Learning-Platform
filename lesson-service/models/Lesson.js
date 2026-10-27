@@ -1,11 +1,9 @@
 const mongoose = require("mongoose");
-
-// Collection: lessons   (database: elp_lesson)
-
+// Collection: lessons   (database: lessons)
 const lessonSchema = new mongoose.Schema(
     {
         courseId: {
-            type: mongoose.Schema.Types.ObjectId,   // course id from elp_course.courses
+            type: mongoose.Schema.Types.ObjectId,   // course id from courses.courses
             required: [true, "courseId is required"]
         },
 
@@ -15,12 +13,10 @@ const lessonSchema = new mongoose.Schema(
             trim: true,
             maxlength: 150
         },
-
         content: {
             type: String,
             required: [true, "Content is required"]
         },
-
         videoUrl: {
             type: String,
             trim: true

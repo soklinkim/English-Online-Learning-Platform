@@ -1,8 +1,6 @@
 const mongoose = require("mongoose");
-
 // Collection: users   (database: elp_auth)
 // Shared by Registration Service and Login Service
-
 const userSchema = new mongoose.Schema(
     {
         name: {
@@ -21,30 +19,25 @@ const userSchema = new mongoose.Schema(
             trim: true,
             match: [/^\S+@\S+\.\S+$/, "Email format is invalid"]
         },
-
         password: {
             type: String,
             required: true
         },
-
         role: {
             type: String,
             enum: ["student", "admin"],
             default: "student"
         },
-
         phone: {
             type: String,
             required: [true, "Phone is required"],
             trim: true
         },
-
         englishLevel: {
             type: String,
             enum: ["Beginner", "Intermediate", "Advanced"],
             default: "Beginner"
         },
-
         lastLoginAt: {
             type: Date
         }
