@@ -14,7 +14,7 @@ This guide deploys the same 5 microservices from the midterm onto a Kubernetes c
 | 2 | Multiple Pods | 8 pods: gateway (2 containers), registration, login, course ×2, lesson ×2, log-viewer | `k8s/04-deployment.yaml` |
 | 3 | All requests through the API Gateway | Every API path in the Ingress points to `api-gateway-service`. All microservice Services are `ClusterIP` (not reachable from outside), and each service rejects requests without the gateway's secret header (403) | `k8s/05-service.yaml`, `k8s/06-ingress.yaml` |
 | 4 | Cloud database | MongoDB Atlas, connection strings stored in a Kubernetes Secret, one database per domain (`authentication`, `courses`, `lessons`) | `k8s/examples/01-secrets.example.yaml` |
-| 5 | Fanout DNS | Ingress on host **`elp.aupp.com`**: `/register`, `/auth`, `/course`, `/lesson` → API Gateway; `/logs` → log viewer | `k8s/06-ingress.yaml` |
+| 5 | Fanout DNS | Ingress on host **`elp.soklin.com`**: `/register`, `/auth`, `/course`, `/lesson` → API Gateway; `/logs` → log viewer | `k8s/06-ingress.yaml` |
 | 6 | Kubernetes Volume shared by multiple containers | One PersistentVolumeClaim mounted in **all 9 containers**: 7 app containers write logs into it, a sidecar container and an nginx pod read them | `k8s/03-volume.yaml` |
 | 7 | Local deployment | Minikube with the Docker driver on Windows | – |
 | – | Load balancing (from the midterm) | `course-service` and `lesson-service` run 2 replicas each, and the Kubernetes Service spreads requests across them (`servedBy` shows the pod name) | `k8s/04-deployment.yaml` |
@@ -26,7 +26,7 @@ This guide deploys the same 5 microservices from the midterm onto a Kubernetes c
 ```
                     Postman / Browser
                            │
-             http://elp.aupp.com   (Windows hosts file → 127.0.0.1)
+             http://elp.soklin.com   (Windows hosts file → 127.0.0.1)
                            │       minikube tunnel
                            ▼
           ┌───────────────────────────────────────────┐
@@ -77,7 +77,7 @@ english-learning-platform/
 │   ├── 03-volume.yaml             PersistentVolumeClaim (shared logs)
 │   ├── 04-deployment.yaml         all 6 Deployments
 │   ├── 05-service.yaml            all 6 Services
-│   ├── 06-ingress.yaml            fanout Ingress for elp.aupp.com
+│   ├── 06-ingress.yaml            fanout Ingress for elp.soklin.com
 │   └── examples/
 │       └── 01-secrets.example.yaml
 └── */utils/fileLogger.js          request logger that writes to the volume
@@ -240,10 +240,10 @@ In the dashboard, switch the namespace dropdown (top left) to **elp**.
 **6.1 Add the domain to the Windows hosts file.** Open Notepad **as Administrator**, open `C:\Windows\System32\drivers\etc\hosts`, and add this line at the end:
 
 ```
-127.0.0.1   elp.aupp.com
+127.0.0.1   elp.soklin.com
 ```
 
-> This uses the subdomain `elp.aupp.com`, not `aupp.com`. Mapping `aupp.com` itself would block the real AUPP website on your laptop.
+> The hosts file sends `elp.soklin.com` to your own laptop only. It does not need to be a domain you own, and nobody else is affected. Avoid using a real domain such as your school's, because the hosts file would block the real website on your laptop.
 
 **6.2 Start the tunnel** in a **new PowerShell window opened as Administrator** (port 80 needs it), and keep it open for the whole demo:
 
@@ -255,16 +255,16 @@ minikube tunnel
 
 | URL | Goes to | Expected |
 |---|---|---|
-| http://elp.aupp.com/ | API Gateway | `"API Gateway is working"` |
-| http://elp.aupp.com/health | API Gateway | `{"service":"api-gateway","status":"UP"}` |
-| http://elp.aupp.com/logs/ | Log viewer (nginx) | list of `.log` files |
-| http://elp.aupp.com/course/viewallcourse | API Gateway | `401 No token provided` (correct: needs login) |
+| http://elp.soklin.com/ | API Gateway | `"API Gateway is working"` |
+| http://elp.soklin.com/health | API Gateway | `{"service":"api-gateway","status":"UP"}` |
+| http://elp.soklin.com/logs/ | Log viewer (nginx) | list of `.log` files |
+| http://elp.soklin.com/course/viewallcourse | API Gateway | `401 No token provided` (correct: needs login) |
 
-📸 **Screenshot:** hosts file, `minikube tunnel` window, `kubectl get ingress -n elp` (shows host `elp.aupp.com`), the browser tabs above with the URL bar visible.
+📸 **Screenshot:** hosts file, `minikube tunnel` window, `kubectl get ingress -n elp` (shows host `elp.soklin.com`), the browser tabs above with the URL bar visible.
 
 ### Step 7 – Test every API in Postman
 
-Set the Postman collection variable `baseUrl` = **`http://elp.aupp.com`**. All endpoints and request bodies are the same as in the midterm, only the base URL changes.
+Set the Postman collection variable `baseUrl` = **`http://elp.soklin.com`**. All endpoints and request bodies are the same as in the midterm, only the base URL changes.
 
 Suggested order (save the token from each login as a Bearer token):
 
@@ -280,11 +280,11 @@ Suggested order (save the token from each login as a Bearer token):
 10. Admin: `GET /register/viewallstudents`, `GET /course/enrollments?courseId=`, `GET /lesson/progressreport/:courseId`
 11. Clean-up tests: `DELETE /course/unenroll/:courseId`, `DELETE /lesson/deletelesson/:id`, `DELETE /course/deletecourse/:id`, `DELETE /register/deletestudent?email=`
 
-📸 **Screenshot:** each request with the URL (`http://elp.aupp.com/...`), the body and the response visible, plus the matching MongoDB Atlas document for create/update calls.
+📸 **Screenshot:** each request with the URL (`http://elp.soklin.com/...`), the body and the response visible, plus the matching MongoDB Atlas document for create/update calls.
 
 ### Step 8 – Load balancing demo
 
-Send `GET http://elp.aupp.com/course/viewallcourse` (with a token) **5–6 times**. The `servedBy` field changes between the two course pods, for example:
+Send `GET http://elp.soklin.com/course/viewallcourse` (with a token) **5–6 times**. The `servedBy` field changes between the two course pods, for example:
 
 ```
 "servedBy": "course-deployment-67d64d4756-gwxj6"
@@ -299,7 +299,7 @@ Do the same with `GET /lesson/viewlessons/:courseId` for the two lesson pods. Co
 
 ### Step 9 – Kubernetes Volume demo (shared logs)
 
-**9.1 Multiple containers write to the same volume.** After some Postman calls, open http://elp.aupp.com/logs/:
+**9.1 Multiple containers write to the same volume.** After some Postman calls, open http://elp.soklin.com/logs/:
 
 ```
 all-services.log                       ← every pod appends to this ONE file
@@ -348,7 +348,7 @@ kubectl delete pod -n elp -l app=log-viewer
 kubectl get pods -n elp -w        # wait for the new log-viewer pod, then Ctrl+C
 ```
 
-Refresh http://elp.aupp.com/logs/. The old files are still there.
+Refresh http://elp.soklin.com/logs/. The old files are still there.
 
 📸 **Screenshot:** `/logs/` listing, `all-services.log` content, the three `kubectl exec` outputs, the `log-tailer` output, before/after the pod delete, dashboard → Persistent Volume Claims.
 
@@ -362,7 +362,7 @@ Refresh http://elp.aupp.com/logs/. The old files are still there.
 | Wrong password | `POST /auth/login` with a bad password | `401 Invalid email or password` |
 | Validation | `POST /course/addcourse` with an empty body | `400 Validation failed` |
 | Not enrolled | student `GET /lesson/viewlessons/:courseId` for a course they did not join | `403 You must enroll...` |
-| Unknown route | `GET http://elp.aupp.com/internal/anything` | `404` (no Ingress path) |
+| Unknown route | `GET http://elp.soklin.com/internal/anything` | `404` (no Ingress path) |
 | Direct microservice call (bypassing the gateway) | see the command below | `403 Direct access is not allowed` |
 
 ```powershell
@@ -426,7 +426,7 @@ The grading rubric also asks for **testing results, challenges and conclusions**
 | Old activity resources (NodePort 30001/30080) in the `default` namespace | Activities 8–11 left Services behind | Separate `elp` namespace and `ClusterIP` services; only the Ingress is public |
 | Ingress apply error: `failed calling webhook validate.nginx.ingress.kubernetes.io` | The ingress controller was still starting | Wait for `ingress-nginx-controller` to be `1/1 Running`, then apply again |
 | Secrets must not be on GitHub | MongoDB passwords and the JWT secret | Kubernetes Secret file in `.gitignore`, with a template committed instead |
-| Mapping `aupp.com` blocks the real university website | The hosts file overrides DNS | Used the subdomain `elp.aupp.com` |
+| The first draft used the school's real domain (`aupp.com`) | A hosts-file entry overrides real DNS, and a project domain should not borrow a real organisation's name | Changed the Ingress host to a personal domain, `elp.soklin.com` |
 | `emptyDir` loses data when the pod is deleted (Activity 11) | Its lifetime is tied to the pod | PersistentVolumeClaim, shared by all pods and kept across restarts |
 
 ---
@@ -450,7 +450,7 @@ git push
 | Pod `CrashLoopBackOff` | `kubectl logs -n elp <pod>` | Usually `MongoDB connection error`: check the `MONGO_URI_*` values and the Atlas Network Access list |
 | Pod `Running` but `0/1` READY | `kubectl describe pod` → Readiness probe failed | `/health` returns 503 while the database is disconnected. Same fix as above |
 | `CreateContainerConfigError` | `kubectl describe pod` | Secret `elp-secrets` is missing or a key is misspelled. Apply `01-secrets.yaml` |
-| `elp.aupp.com` does not open | Is `minikube tunnel` running as Administrator? Is the hosts line saved? | Restart the tunnel. Run `ipconfig /flushdns` |
+| `elp.soklin.com` does not open | Is `minikube tunnel` running as Administrator? Is the hosts line saved? | Restart the tunnel. Run `ipconfig /flushdns` |
 | `/logs/` shows `403` or is empty | `kubectl logs -n elp deploy/course-deployment` shows `[LOGGER] cannot write` | `kubectl exec -n elp deploy/log-viewer-deployment -- ls -ld /var/log/elp` must show `drwxrwxrwx` |
 | Every 401 says "Invalid token" | `JWT_SECRET` differs between gateway and login | Both read the same Secret key. Re-apply the Secret and run `kubectl rollout restart deployment -n elp` |
 | 403 "Direct access is not allowed" through the gateway | `GATEWAY_SECRET` mismatch | Same as above |

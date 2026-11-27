@@ -1,19 +1,19 @@
 # =====================================================================
 # FANOUT INGRESS - one domain, many paths, different backends
 # ---------------------------------------------------------------------
-#   http://elp.aupp.com/register/...  -> api-gateway-service:3000
-#   http://elp.aupp.com/auth/...      -> api-gateway-service:3000
-#   http://elp.aupp.com/course/...    -> api-gateway-service:3000
-#   http://elp.aupp.com/lesson/...    -> api-gateway-service:3000
-#   http://elp.aupp.com/health        -> api-gateway-service:3000
-#   http://elp.aupp.com/              -> api-gateway-service:3000
-#   http://elp.aupp.com/logs/         -> log-viewer-service:80
+#   http://elp.soklin.com/register/...  -> api-gateway-service:3000
+#   http://elp.soklin.com/auth/...      -> api-gateway-service:3000
+#   http://elp.soklin.com/course/...    -> api-gateway-service:3000
+#   http://elp.soklin.com/lesson/...    -> api-gateway-service:3000
+#   http://elp.soklin.com/health        -> api-gateway-service:3000
+#   http://elp.soklin.com/              -> api-gateway-service:3000
+#   http://elp.soklin.com/logs/         -> log-viewer-service:80
 #
 # Every API path goes to the API Gateway, which checks the JWT and the
 # role before forwarding to the microservice. Microservices have NO
 # Ingress path, so clients can never call them directly.
 #
-# elp.aupp.com is mapped to 127.0.0.1 in the Windows hosts file and
+# elp.soklin.com is mapped to 127.0.0.1 in the Windows hosts file and
 # reached through "minikube tunnel".
 # =====================================================================
 apiVersion: networking.k8s.io/v1
@@ -24,7 +24,7 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - host: elp.aupp.com
+    - host: elp.soklin.com
       http:
         paths:
           # ---------- API Gateway (all business APIs) ----------
