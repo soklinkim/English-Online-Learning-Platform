@@ -1,0 +1,27 @@
+# =====================================================================
+# KUBERNETES VOLUME - shared log storage
+# ---------------------------------------------------------------------
+# One PersistentVolumeClaim mounted at /var/log/elp in:
+#   - api-gateway          (writes)      - log-tailer sidecar (reads)
+#   - registration-service (writes)      - login-service      (writes)
+#   - course-service  x2   (writes)      - lesson-service x2  (writes)
+#   - log-viewer (nginx)   (reads, serves http://elp.aupp.com/logs/)
+#
+# Minikube has a single node, so a ReadWriteOnce volume can be mounted
+# by every pod on that node. (On a multi-node cluster use a storage
+# class that supports ReadWriteMany, e.g. NFS or AWS EFS.)
+#
+# Unlike emptyDir, the data survives pod restarts and re-deployments.
+# =====================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: elp-logs-pvc
+  namespace: elp
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard     # Minikube's default (hostpath) storage class
+  resources:
+    requests:
+      storage: 200Mi

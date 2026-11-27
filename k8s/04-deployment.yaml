@@ -1,0 +1,405 @@
+# =====================================================================
+# DEPLOYMENTS - English Online Learning Platform on Kubernetes
+# ---------------------------------------------------------------------
+#  Deployment                 Pods  Containers in each pod
+#  api-gateway-deployment      1    api-gateway (3000) + log-tailer sidecar
+#  registration-deployment     1    registration-service (3001)
+#  login-deployment            1    login-service (3002)
+#  course-deployment           2    course-service (3003)   <- load balanced
+#  lesson-deployment           2    lesson-service (3004)   <- load balanced
+#  log-viewer-deployment       1    nginx (80) - shows the shared log volume
+#
+# Images are on Docker Hub (built from the Dockerfile in each folder).
+# Database = MongoDB Atlas (cloud) through MONGO_URI in the Secret.
+# Every pod mounts the same volume (elp-logs-pvc) at /var/log/elp.
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# 1. API GATEWAY  (single entry point: JWT + role-based access control)
+# ---------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway-deployment
+  namespace: elp
+  labels:
+    app: api-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      securityContext:
+        fsGroup: 1000                       # "node" group can write to the volume
+      volumes:
+        - name: shared-logs
+          persistentVolumeClaim:
+            claimName: elp-logs-pvc
+      containers:
+        # Container 1: the API Gateway (writes to the shared volume)
+        - name: api-gateway
+          image: c3line/elp-api-gateway:2.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: elp-config
+          env:
+            - name: PORT
+              value: "3000"
+            - name: INSTANCE_NAME           # pod name -> log file name
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: elp-secrets, key: JWT_SECRET }
+            - name: GATEWAY_SECRET
+              valueFrom:
+                secretKeyRef: { name: elp-secrets, key: GATEWAY_SECRET }
+          volumeMounts:
+            - name: shared-logs
+              mountPath: /var/log/elp
+          readinessProbe:
+            httpGet: { path: /health, port: 3000 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: 3000 }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { cpu: 250m, memory: 256Mi }
+
+        # Container 2: sidecar that READS the same volume
+        # (kubectl logs <gateway-pod> -c log-tailer -n elp)
+        - name: log-tailer
+          image: busybox:1.36
+          command: ["/bin/sh", "-c"]
+          args:
+            - echo "log-tailer started - following /var/log/elp/all-services.log";
+              tail -n 20 -F /var/log/elp/all-services.log
+          volumeMounts:
+            - name: shared-logs
+              mountPath: /var/log/elp
+              readOnly: true
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits:   { cpu: 50m, memory: 32Mi }
+
+---
+# ---------------------------------------------------------------------
+# 2. REGISTRATION SERVICE  (database: authentication)
+# ---------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: registration-deployment
+  namespace: elp
+  labels:
+    app: registration-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: registration-service
+  template:
+    metadata:
+      labels:
+        app: registration-service
+    spec:
+      securityContext:
+        fsGroup: 1000
+      volumes:
+        - name: shared-logs
+          persistentVolumeClaim:
+            claimName: elp-logs-pvc
+      containers:
+        - name: registration-service
+          image: c3line/elp-registration-service:2.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3001
+          envFrom:
+            - configMapRef:
+                name: elp-config
+          env:
+            - name: PORT
+              value: "3001"
+            - name: INSTANCE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: MONGO_URI
+              valueFrom:
+                secretKeyRef: { name: elp-secrets, key: MONGO_URI_AUTH }
+            - name: GATEWAY_SECRET
+              valueFrom:
+                secretKeyRef: { name: elp-secrets, key: GATEWAY_SECRET }
+            - name: ADMIN_REGISTER_KEY
+              valueFrom:
+                secretKeyRef: { name: elp-secrets, key: ADMIN_REGISTER_KEY }
+          volumeMounts:
+            - name: shared-logs
+              mountPath: /var/log/elp
+          readinessProbe:
+            httpGet: { path: /health, port: 3001 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: 3001 }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { cpu: 250m, memory: 256Mi }
+
+---
+# ---------------------------------------------------------------------
+# 3. LOGIN SERVICE  (database: authentication, issues the JWT)
+# ---------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: login-deployment
+  namespace: elp
+  labels:
+    app: login-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: login-service
+  template:
+    metadata:
+      labels:
+        app: login-service
+    spec:
+      securityContext:
+        fsGroup: 1000
+      volumes:
+        - name: shared-logs
+          persistentVolumeClaim:
+            claimName: elp-logs-pvc
+      containers:
+        - name: login-service
+          image: c3line/elp-login-service:2.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3002
+          envFrom:
+            - configMapRef:
+                name: elp-config
+          env:
+            - name: PORT
+              value: "3002"
+            - name: INSTANCE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: MONGO_URI
+              valueFrom:
+                secretKeyRef: { name: elp-secrets, key: MONGO_URI_AUTH }
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: elp-secrets, key: JWT_SECRET }
+            - name: GATEWAY_SECRET
+              valueFrom:
+                secretKeyRef: { name: elp-secrets, key: GATEWAY_SECRET }
+          volumeMounts:
+            - name: shared-logs
+              mountPath: /var/log/elp
+          readinessProbe:
+            httpGet: { path: /health, port: 3002 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: 3002 }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { cpu: 250m, memory: 256Mi }
+
+---
+# ---------------------------------------------------------------------
+# 4. COURSE SERVICE x2  (database: courses) - load balanced by Service
+# ---------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: course-deployment
+  namespace: elp
+  labels:
+    app: course-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: course-service
+  template:
+    metadata:
+      labels:
+        app: course-service
+    spec:
+      securityContext:
+        fsGroup: 1000
+      volumes:
+        - name: shared-logs
+          persistentVolumeClaim:
+            claimName: elp-logs-pvc
+      containers:
+        - name: course-service
+          image: c3line/elp-course-service:2.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3003
+          envFrom:
+            - configMapRef:
+                name: elp-config
+          env:
+            - name: PORT
+              value: "3003"
+            - name: INSTANCE_NAME           # shown as "servedBy" in every response
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: MONGO_URI
+              valueFrom:
+                secretKeyRef: { name: elp-secrets, key: MONGO_URI_COURSE }
+            - name: GATEWAY_SECRET
+              valueFrom:
+                secretKeyRef: { name: elp-secrets, key: GATEWAY_SECRET }
+          volumeMounts:
+            - name: shared-logs
+              mountPath: /var/log/elp
+          readinessProbe:
+            httpGet: { path: /health, port: 3003 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: 3003 }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { cpu: 250m, memory: 256Mi }
+
+---
+# ---------------------------------------------------------------------
+# 5. LESSON SERVICE x2  (database: lessons) - load balanced by Service
+# ---------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lesson-deployment
+  namespace: elp
+  labels:
+    app: lesson-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: lesson-service
+  template:
+    metadata:
+      labels:
+        app: lesson-service
+    spec:
+      securityContext:
+        fsGroup: 1000
+      volumes:
+        - name: shared-logs
+          persistentVolumeClaim:
+            claimName: elp-logs-pvc
+      containers:
+        - name: lesson-service
+          image: c3line/elp-lesson-service:2.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3004
+          envFrom:
+            - configMapRef:
+                name: elp-config
+          env:
+            - name: PORT
+              value: "3004"
+            - name: INSTANCE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: MONGO_URI
+              valueFrom:
+                secretKeyRef: { name: elp-secrets, key: MONGO_URI_LESSON }
+            - name: GATEWAY_SECRET
+              valueFrom:
+                secretKeyRef: { name: elp-secrets, key: GATEWAY_SECRET }
+          volumeMounts:
+            - name: shared-logs
+              mountPath: /var/log/elp
+          readinessProbe:
+            httpGet: { path: /health, port: 3004 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: 3004 }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { cpu: 250m, memory: 256Mi }
+
+---
+# ---------------------------------------------------------------------
+# 6. LOG VIEWER (nginx) - reads the shared volume, serves /logs/
+# ---------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-viewer-deployment
+  namespace: elp
+  labels:
+    app: log-viewer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: log-viewer
+  template:
+    metadata:
+      labels:
+        app: log-viewer
+    spec:
+      volumes:
+        - name: shared-logs
+          persistentVolumeClaim:
+            claimName: elp-logs-pvc
+        - name: nginx-conf
+          configMap:
+            name: log-viewer-nginx
+      containers:
+        - name: log-viewer
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: shared-logs
+              mountPath: /var/log/elp
+              readOnly: true
+            - name: nginx-conf
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+          readinessProbe:
+            httpGet: { path: /health, port: 80 }
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits:   { cpu: 100m, memory: 64Mi }

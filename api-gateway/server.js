@@ -8,22 +8,22 @@ const {
     stripIdentityHeaders,
     checkAccess
 } = require("./middleware/authMiddleware");
+const { requestLogger } = require("./utils/fileLogger");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.disable("x-powered-by");
 
-// Request log (method, path, status, time)
-app.use((req, res, next) => {
-    const start = Date.now();
-    res.on("finish", () => {
-        console.log(
-            `[GATEWAY] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${Date.now() - start}ms)`
-        );
-    });
-    next();
-});
+// Behind the Kubernetes Ingress (nginx) the real client IP arrives in
+// X-Forwarded-For. TRUST_PROXY=1 tells Express to trust ONE proxy hop,
+// so the login rate limiter counts per client instead of per Ingress.
+if (process.env.TRUST_PROXY) {
+    app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
+}
+
+// Request log (method, path, status, time) -> console + shared volume
+app.use(requestLogger);
 
 // Remove any identity headers the client tries to send
 app.use(stripIdentityHeaders);
@@ -70,6 +70,10 @@ const proxyTo = (target, pathFilter) =>
         changeOrigin: true,
         pathFilter,
         proxyTimeout: 10000,
+        // New connection for every request (no keep-alive). The Kubernetes
+        // Service picks a pod per connection, so this spreads requests across
+        // all replicas instead of sticking to one pod.
+        agent: false,
         on: {
             proxyReq: (proxyReq, req) => {
 
@@ -103,10 +107,10 @@ app.use(proxyTo(process.env.REGISTRATION_SERVICE, "/register"));
 // Login Service
 app.use(proxyTo(process.env.LOGIN_SERVICE, "/auth"));
 
-// Course Service (through Nginx load balancer)
+// Course Service (load balanced: Nginx on EC2 / Kubernetes Service on Minikube)
 app.use(proxyTo(process.env.COURSE_SERVICE, "/course"));
 
-// Lesson Service (through Nginx load balancer)
+// Lesson Service (load balanced: Nginx on EC2 / Kubernetes Service on Minikube)
 app.use(proxyTo(process.env.LESSON_SERVICE, "/lesson"));
 
 // Start Gateway

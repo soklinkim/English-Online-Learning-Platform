@@ -1,0 +1,11 @@
+# =====================================================================
+# NAMESPACE
+# All resources of the English Online Learning Platform live in "elp",
+# separate from the "default" namespace used in the class activities.
+# =====================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: elp
+  labels:
+    project: english-learning-platform

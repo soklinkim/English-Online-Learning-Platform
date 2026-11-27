@@ -6,6 +6,7 @@ const connectDB = require("./config/dbConnect");
 
 const gatewayOnly = require("./middleware/gatewayOnly");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
+const { requestLogger } = require("./utils/fileLogger");
 const registerRoutes = require("./routes/registerRoutes");
 
 const app = express();
@@ -13,6 +14,9 @@ const PORT = process.env.PORT || 3001;
 
 app.disable("x-powered-by");
 app.use(express.json({ limit: "100kb" }));
+
+// Request log -> console + shared Kubernetes volume (when LOG_DIR is set)
+app.use(requestLogger);
 
 // Health check (used by Docker HEALTHCHECK)
 app.get("/health", (req, res) => {

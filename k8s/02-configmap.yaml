@@ -1,0 +1,70 @@
+# =====================================================================
+# CONFIGMAPS (non-secret settings)
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# 1. elp-config - environment variables shared by the Node.js services
+#    Services find each other by Kubernetes DNS name:
+#      http://<service-name>:<port>  e.g. http://course-service:3003
+# ---------------------------------------------------------------------
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: elp-config
+  namespace: elp
+data:
+  # API Gateway -> microservices
+  REGISTRATION_SERVICE: "http://registration-service:3001"
+  LOGIN_SERVICE: "http://login-service:3002"
+  COURSE_SERVICE: "http://course-service:3003"    # Service load-balances 2 pods
+  LESSON_SERVICE: "http://lesson-service:3004"    # Service load-balances 2 pods
+
+  # Service-to-service calls (Course <-> Lesson)
+  LESSON_SERVICE_URL: "http://lesson-service:3004"
+  COURSE_SERVICE_URL: "http://course-service:3003"
+
+  # Shared log volume (see 03-volume.yaml) is mounted here in every pod
+  LOG_DIR: "/var/log/elp"
+
+  # Gateway sits behind the Ingress controller (1 proxy hop)
+  TRUST_PROXY: "1"
+  LOGIN_RATE_LIMIT: "50"
+
+  # Login Service token lifetime
+  JWT_EXPIRES_IN: "1h"
+
+---
+# ---------------------------------------------------------------------
+# 2. log-viewer-nginx - nginx config for the log-viewer pod.
+#    Shows the shared log volume as a browsable folder at /logs/
+# ---------------------------------------------------------------------
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: log-viewer-nginx
+  namespace: elp
+data:
+  default.conf: |
+    server {
+        listen 80;
+
+        location = /logs {
+            return 301 /logs/;
+        }
+
+        # Directory listing of the shared volume (read-only)
+        location /logs/ {
+            alias /var/log/elp/;
+            autoindex on;
+            autoindex_exact_size off;
+            autoindex_localtime on;
+            default_type text/plain;
+            charset utf-8;
+            add_header Cache-Control "no-store";
+        }
+
+        location = /health {
+            default_type application/json;
+            return 200 '{"service":"log-viewer","status":"UP"}';
+        }
+    }

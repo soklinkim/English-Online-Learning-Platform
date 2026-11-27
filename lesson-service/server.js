@@ -7,6 +7,7 @@ const connectDB = require("./config/dbConnect");
 const gatewayOnly = require("./middleware/gatewayOnly");
 const instanceTag = require("./middleware/instanceTag");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
+const { requestLogger } = require("./utils/fileLogger");
 
 const lessonRoutes = require("./routes/lessonRoutes");
 const internalRoutes = require("./routes/internalRoutes");
@@ -16,6 +17,9 @@ const PORT = process.env.PORT || 3004;
 
 app.disable("x-powered-by");
 app.use(express.json({ limit: "100kb" }));
+
+// Request log -> console + shared Kubernetes volume (when LOG_DIR is set)
+app.use(requestLogger);
 
 // Shows which instance served the request (load balancing proof)
 app.use(instanceTag);

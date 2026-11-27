@@ -10,3 +10,6 @@ node_modules/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Kubernetes secret with real values (template: k8s/examples/01-secrets.example.yaml)
+k8s/01-secrets.yaml
