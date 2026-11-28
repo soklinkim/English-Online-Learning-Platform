@@ -215,7 +215,7 @@ kubectl get pods -n elp -o wide
 kubectl get svc -n elp
 kubectl get pvc -n elp
 kubectl get ingress -n elp
-kubectl get endpoints -n elp
+kubectl get endpointslices -n elp
 kubectl describe pod -n elp -l app=api-gateway
 ```
 
@@ -223,7 +223,7 @@ Expected result:
 
 - 8 pods `Running`. The gateway pod shows `2/2` (two containers).
 - PVC `elp-logs-pvc` is `Bound`.
-- `course-service` and `lesson-service` each have **2 endpoints** in `kubectl get endpoints`.
+- `course-service` and `lesson-service` each have **2 endpoints** (2 pod IPs) in `kubectl get endpointslices`. The older `kubectl get endpoints` shows the same thing but prints a "deprecated" warning on Kubernetes 1.33+.
 - Every service log shows `You successfully connected to MongoDB!`:
 
 ```powershell
@@ -233,7 +233,7 @@ kubectl logs -n elp deploy/course-deployment
 
 In the dashboard, switch the namespace dropdown (top left) to **elp**.
 
-📸 **Screenshot:** `kubectl get all -n elp`, `get pvc`, `get ingress`, `get endpoints`, `describe pod` (Containers section), MongoDB connected logs, dashboard Deployments / Pods / Services / Persistent Volume Claims / Ingresses pages.
+📸 **Screenshot:** `kubectl get all -n elp`, `get pvc`, `get ingress`, `get endpointslices`, `describe pod` (Containers section), MongoDB connected logs, dashboard Deployments / Pods / Services / Persistent Volume Claims / Ingresses pages.
 
 ### Step 6 – Fanout DNS: domain name + tunnel
 
