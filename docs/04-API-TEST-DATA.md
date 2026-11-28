@@ -8,6 +8,8 @@ All requests go through the Ingress → API Gateway: `http://elp.soklin.com`.
 
 ## 0. Postman setup (do this once)
 
+> **Fastest way:** import `postman/ELP-Kubernetes-Final-Tests.postman_collection.json`. It already has every request below (75 in total), in this order, with the bodies, the right token on each request, and the scripts that save tokens and ids. Each request also checks its expected status code (see the **Test Results** tab). Only fill in `adminKey` (and `expiredToken`) in its **Variables** tab. You can skip the rest of this setup section.
+
 Import `postman/English-Learning-Platform.postman_collection.json`. Then open the collection → **Variables** tab and set:
 
 | Variable | Value |
@@ -411,3 +413,92 @@ Step 10.6 shows service-to-service calls: deleting a course in the Course Servic
 | Coverage | All 24 gateway routes + 15 security tests + load balancing + shared volume logs |
 
 These are **test accounts only**. Do not reuse these passwords anywhere real.
+
+---
+
+## Screenshot checklist (for the report's Postman section)
+
+### How to take each Postman screenshot
+
+Every screenshot should show these 5 things, so the marker can see the request really went through the gateway:
+
+1. **Method + full URL**: hover over `{{baseUrl}}` or use the console, so `http://elp.soklin.com/...` is visible. Easiest: write the real URL instead of `{{baseUrl}}` for the screenshot requests, or open the **Postman Console** (bottom left) and include it.
+2. **Authorization tab**: which token was used (admin / student / none / fake). For a body request, take the screenshot on the **Body** tab and name the token in the request name, e.g. `3.1 Add course (admin token)`.
+3. **Request body** (for POST / PUT).
+4. **Status code + time** (top right of the response, e.g. `201 Created  512 ms`).
+5. **Response body**.
+
+Tips:
+- Make the Postman window **full screen** and drag the divider so the request and response both fit.
+- Windows: **Win + Shift + S** → rectangle → paste into Paint / Word, or save with the file name below.
+- Save into a folder like `screenshots/postman/` with the names below, so they stay in order.
+- For "create" requests, also take a screenshot of the **MongoDB Atlas** document (Atlas → Browse Collections) for at least: 1 user, 1 course, 1 lesson, 1 enrollment, 1 progress.
+
+### A. Normal API calls (one screenshot each)
+
+| ✔ | File name | Request | Token |
+|---|---|---|---|
+| ☐ | `01-register-admin.png` | 1.1 Register admin | none |
+| ☐ | `02-register-student.png` | 1.2 Register Dara | none |
+| ☐ | `03-register-student2.png` | 1.3 Register Lina | none |
+| ☐ | `04-login-admin.png` | 2.1 Login admin (shows token) | none |
+| ☐ | `05-login-student.png` | 2.2 Login Dara | none |
+| ☐ | `06-myprofile.png` | 2.4 / 2.5 My profile | admin or student |
+| ☐ | `07-add-course.png` | 3.1 Add course 1 | admin |
+| ☐ | `08-update-course.png` | 3.4 Update course | admin |
+| ☐ | `09-add-lesson.png` | 4.1 Add lesson 1 | admin |
+| ☐ | `10-update-lesson.png` | 4.5 Update lesson | admin |
+| ☐ | `11-view-all-courses.png` | 5.1 View all courses | student |
+| ☐ | `12-filter-courses.png` | 5.2 Filter by level | student |
+| ☐ | `13-search-course.png` | 5.4 Search "grammar" | student |
+| ☐ | `14-view-course.png` | 5.6 View one course | student |
+| ☐ | `15-enroll.png` | 5.7 Enroll | student |
+| ☐ | `16-my-courses.png` | 5.10 My courses | student |
+| ☐ | `17-view-lessons.png` | 6.1 View lessons of course | student |
+| ☐ | `18-view-lesson.png` | 6.2 View one lesson | student |
+| ☐ | `19-complete-lesson.png` | 6.3 Complete lesson (quizScore) | student |
+| ☐ | `20-my-progress.png` | 6.5 My progress | student |
+| ☐ | `21-course-completed.png` | 6.6 Complete last lesson → `isCourseCompleted: true` | student |
+| ☐ | `22-view-all-students.png` | 7.1 View all students | admin |
+| ☐ | `23-enrollments.png` | 7.4 Enrollments of a course | admin |
+| ☐ | `24-progress-report.png` | 7.6 Progress report | admin |
+| ☐ | `25-change-password.png` | 10.1 Change password | student2 |
+| ☐ | `26-unenroll.png` | 10.4 Unenroll | student |
+| ☐ | `27-delete-lesson.png` | 10.5 Delete lesson | admin |
+| ☐ | `28-delete-course.png` | 10.6 Delete course (`deletedLessons: 1`) | admin |
+| ☐ | `29-delete-student.png` | 10.7 Delete student | admin |
+
+### B. Error / security tests (one screenshot each)
+
+| ✔ | File name | Test | Expected status |
+|---|---|---|---|
+| ☐ | `30-no-token.png` | 8.1 No token | 401 |
+| ☐ | `31-fake-token.png` | 8.2 Fake token `abc.def.ghi` | 401 |
+| ☐ | `32-expired-token.png` | Old token from yesterday (save one!) | 401 `Token has expired` |
+| ☐ | `33-student-add-course.png` | 8.3 Student calls admin API | 403 |
+| ☐ | `34-student-view-students.png` | 8.4 Student views all students | 403 |
+| ☐ | `35-admin-enroll.png` | 8.5 Admin tries to enroll | 403 |
+| ☐ | `36-wrong-admin-key.png` | 8.6 Wrong admin key | 403 |
+| ☐ | `37-duplicate-email.png` | 8.7 Register same email again | 409 |
+| ☐ | `38-short-password.png` | 8.8 Password too short | 400 |
+| ☐ | `39-wrong-password.png` | 8.9 Login with wrong password | 401 |
+| ☐ | `40-wrong-role.png` | 8.10 Login with wrong role | 403 |
+| ☐ | `41-missing-fields.png` | Login with only `{ "email": "dara2@gmail.com" }` | 400 |
+| ☐ | `42-duplicate-enroll.png` | 8.11 Enroll twice | 409 |
+| ☐ | `43-duplicate-complete.png` | 8.12 Complete lesson twice | 409 |
+| ☐ | `44-not-enrolled.png` | 8.13 View lessons without enrolling | 403 |
+| ☐ | `45-unknown-route.png` | 8.14 Unknown gateway route | 404 |
+| ☐ | `46-no-ingress-path.png` | 8.15 Path not in Ingress | 404 |
+| ☐ | `47-old-password.png` | 10.2 Login with old password after change | 401 |
+
+### C. Kubernetes proof (one screenshot each)
+
+| ✔ | File name | What |
+|---|---|---|
+| ☐ | `50-load-balance-course.png` | 2 responses of `viewallcourse` side by side, with different `servedBy` |
+| ☐ | `51-load-balance-lesson.png` | same for `viewlessons` |
+| ☐ | `52-logs-folder.png` | browser: `http://elp.soklin.com/logs/` (list of pod log files) |
+| ☐ | `53-logs-all-services.png` | browser: `http://elp.soklin.com/logs/all-services.log` (your Postman calls, incl. the 401/403 lines) |
+| ☐ | `54-direct-service-403.png` | `kubectl exec` call to `course-service:3003` without the gateway key → 403 (guide Step 10) |
+
+Screenshot 53 is a nice extra: the log shows every Postman call above **with its status code**, written by different pods into the same Kubernetes Volume.
