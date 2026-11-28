@@ -462,3 +462,8 @@ Fallback if the tunnel will not work (the gateway stays the only entry point):
 kubectl port-forward -n elp svc/api-gateway-service 3000:3000
 # Postman baseUrl = http://localhost:3000
 ```
+
+### Run when Deomo
+minikube start                    # 1. normal PowerShell, wait for "Done!"
+kubectl get pods -n elp           # 2. wait until all show Running
+minikube tunnel                   # 3. ADMIN PowerShell, keep the window open
