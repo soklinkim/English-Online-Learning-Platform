@@ -10,7 +10,7 @@ All requests go through the Ingress → API Gateway: `http://elp.soklin.com`.
 
 > **Fastest way:** import `postman/ELP-Kubernetes-Final-Tests.postman_collection.json`. It already has every request below (75 in total), in this order, with the bodies, the right token on each request, and the scripts that save tokens and ids. Each request also checks its expected status code (see the **Test Results** tab). Only fill in `adminKey` (and `expiredToken`) in its **Variables** tab. You can skip the rest of this setup section.
 
-Import `postman/English-Learning-Platform.postman_collection.json`. Then open the collection → **Variables** tab and set:
+If you build the requests by hand instead, create a collection and set these **Variables**:
 
 | Variable | Value |
 |---|---|

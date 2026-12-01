@@ -14,7 +14,7 @@ const path = require("path");
 // every container writes into the same volume and the log-viewer pod
 // (nginx) can read all of them.
 //
-// When LOG_DIR is not set (npm run dev / docker compose) only the
+// When LOG_DIR is not set (npm run dev) only the
 // console is used, so nothing changes outside Kubernetes.
 // =====================================================================
 

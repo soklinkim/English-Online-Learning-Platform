@@ -85,7 +85,7 @@ english-learning-platform/
 
 ### What changed in the application code
 
-- **`utils/fileLogger.js`** (new, in all 5 services) writes one line per request to the console, to `$LOG_DIR/<pod-name>.log` and to `$LOG_DIR/all-services.log`. When `LOG_DIR` is not set (`npm run dev`, docker compose), it only logs to the console, so the midterm setup keeps working.
+- **`utils/fileLogger.js`** (new, in all 5 services) writes one line per request to the console, to `$LOG_DIR/<pod-name>.log` and to `$LOG_DIR/all-services.log`. When `LOG_DIR` is not set (for example `npm run dev`), it only logs to the console.
 - **`api-gateway/server.js`**
   - `agent: false` on the proxy opens a new connection per request. Without it, the gateway reuses one keep-alive connection and every request lands on the same course/lesson pod, so load balancing would not show.
   - `TRUST_PROXY=1` makes Express read the real client IP from the Ingress, so the login rate limiter counts per client instead of per Ingress.
@@ -264,7 +264,7 @@ minikube tunnel
 
 ### Step 7 – Test every API in Postman
 
-Set the Postman collection variable `baseUrl` = **`http://elp.soklin.com`**. All endpoints and request bodies are the same as in the midterm, only the base URL changes.
+Import `postman/ELP-Kubernetes-Final-Tests.postman_collection.json`. Every request already uses **`http://elp.soklin.com`**, has its body and token set, and checks its expected status code. Fill in `adminKey` (and `expiredToken`) in the collection **Variables** tab. The full request list with expected results is in `docs/04-API-TEST-DATA.md`.
 
 Suggested order (save the token from each login as a Bearer token):
 
@@ -460,7 +460,7 @@ Fallback if the tunnel will not work (the gateway stays the only entry point):
 
 ```powershell
 kubectl port-forward -n elp svc/api-gateway-service 3000:3000
-# Postman baseUrl = http://localhost:3000
+# then send requests to http://localhost:3000 instead of http://elp.soklin.com
 ```
 
 ### Run when Deomo
