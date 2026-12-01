@@ -450,6 +450,7 @@ git push
 | Pod `CrashLoopBackOff` | `kubectl logs -n elp <pod>` | Usually `MongoDB connection error`: check the `MONGO_URI_*` values and the Atlas Network Access list |
 | Pod `Running` but `0/1` READY | `kubectl describe pod` → Readiness probe failed | `/health` returns 503 while the database is disconnected. Same fix as above |
 | `CreateContainerConfigError` | `kubectl describe pod` | Secret `elp-secrets` is missing or a key is misspelled. Apply `01-secrets.yaml` |
+| After `minikube start`, the 4 database pods show `Error` / `CrashLoopBackOff` | `kubectl logs -n elp deploy/login-deployment --previous` shows `querySrv ECONNREFUSED ... mongodb.net` | The pods started before CoreDNS was ready. Run `kubectl rollout restart deployment -n elp` |
 | `elp.soklin.com` does not open | Is `minikube tunnel` running as Administrator? Is the hosts line saved? | Restart the tunnel. Run `ipconfig /flushdns` |
 | `/logs/` shows `403` or is empty | `kubectl logs -n elp deploy/course-deployment` shows `[LOGGER] cannot write` | `kubectl exec -n elp deploy/log-viewer-deployment -- ls -ld /var/log/elp` must show `drwxrwxrwx` |
 | Every 401 says "Invalid token" | `JWT_SECRET` differs between gateway and login | Both read the same Secret key. Re-apply the Secret and run `kubectl rollout restart deployment -n elp` |
@@ -463,7 +464,31 @@ kubectl port-forward -n elp svc/api-gateway-service 3000:3000
 # then send requests to http://localhost:3000 instead of http://elp.soklin.com
 ```
 
-### Run when Deomo
-minikube start                    # 1. normal PowerShell, wait for "Done!"
-kubectl get pods -n elp           # 2. wait until all show Running
-minikube tunnel                   # 3. ADMIN PowerShell, keep the window open
+### Demo day: start everything (about 5 minutes)
+
+```powershell
+# 1. Open Docker Desktop from the Start menu. Wait for "Engine running".
+docker info                       # prints details = Docker is ready
+
+# 2. Normal PowerShell, in the project folder
+minikube start                    # wait for "Done!"
+kubectl get pods -n elp           # wait until all 8 show Running (1-2 min)
+
+# 3. ONLY if some pods show Error / CrashLoopBackOff (DNS was not ready yet)
+kubectl rollout restart deployment -n elp
+
+# 4. ADMINISTRATOR PowerShell - keep this window open during the demo
+minikube tunnel
+```
+
+5. Browser: http://elp.soklin.com/health shows `"status":"UP"` (type `http://`).
+6. Postman: send **2.1 Login admin** and **2.2 Login student Dara** again (tokens expire after 1 hour).
+7. Optional: `minikube dashboard` in another window, namespace **elp**.
+
+### After the demo
+
+```powershell
+# Ctrl+C in the tunnel window, then:
+minikube stop                     # data, images, Secret and logs are kept
+```
+Never run `minikube delete`: it removes the whole cluster (images, Secret and the log volume).
